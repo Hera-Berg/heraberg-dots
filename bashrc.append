@@ -1,0 +1,10 @@
+
+# ---- Heraberg dots ----
+# Starship prompt
+eval "$(starship init bash)"
+
+# Pokemon on launch + on clear
+if command -v pokemon-colorscripts >/dev/null; then
+  pokemon-colorscripts -r --no-title
+  alias clear='command clear && pokemon-colorscripts -r --no-title'
+fi

@@ -1,0 +1,21 @@
+# Build artifacts
+build/
+dist/
+*.o
+*.so
+
+# Neovim runtime state (plugins are installed by lazy, not committed)
+config/nvim/lazy-lock.json.bak
+config/nvim/.netrwhist
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor/OS junk
+*.swp
+*~
+.DS_Store
+
+# Anything accidentally backed up by the installer
+*.bak
