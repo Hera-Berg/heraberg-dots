@@ -33,6 +33,11 @@ command -v dnf >/dev/null || die "This installer is for Fedora (dnf not found)."
 SRC="$HOME/.local/src/heraberg"
 mkdir -p "$SRC"
 
+# Resolve the repo root ONCE, up front, before any stage cd's elsewhere.
+# (Computing this inside Stage 10 broke because earlier stages change directory.)
+REPO_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+DOTS="$REPO_ROOT/config"
+
 log "Heraberg desktop base installer (SDDM + Hyprland + Heraberg)"
 echo "Installs system packages (sudo), builds several components from source,"
 echo "and switches your login manager to SDDM. GDM stays installed as fallback."
@@ -155,6 +160,11 @@ git pull --ff-only || true
 pip install --break-system-packages materialyoucolor pillow numpy
 rm -f dist/*.whl   # remove any stale wheels so the glob below matches exactly one
 python -m build --wheel
+# installer won't overwrite existing files — fully remove any prior install first
+# (binary, package dir, and metadata) so re-runs don't hit FileExistsError.
+sudo rm -f /usr/local/bin/heraberg
+sudo rm -rf /usr/local/lib/python*/site-packages/heraberg
+sudo rm -rf /usr/local/lib/python*/site-packages/heraberg-*.dist-info
 sudo python -m installer dist/*.whl
 hash -r
 command -v heraberg >/dev/null && ok "CLI installed ($(command -v heraberg))" \
@@ -241,7 +251,7 @@ ok "Fonts installed"
 log "Stage 9/11 — Writing configs and switching to SDDM"
 
 # ---- Hyprland config (the exact working config) ----
-mkdir -p "$HOME/.config/hypr"
+# (no mkdir here — Stage 10 symlinks ~/.config/hypr from the repo)
 # (Hyprland config is provided by the dotfiles symlink in Stage 10 — not written here)
 
 # ---- SDDM: astronaut theme + the HiDPI/x11-cursor fixes ----
@@ -287,8 +297,7 @@ ok "Login manager set to SDDM"
 # that editing a live config edits the repo file directly (git tracks it).
 # Any existing config is backed up to ~/.config/<name>.bak first.
 log "Stage 10/11 — Dotfiles (symlinking configs)"
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DOTS="$REPO_ROOT/config"
+# REPO_ROOT and DOTS are computed at the top of the script (before any cd).
 
 link_config() { # src_name  dest_path
   local src="$DOTS/$1"
@@ -315,6 +324,21 @@ link_config hypr        "$HOME/.config/hypr"
 link_config kitty       "$HOME/.config/kitty"
 link_config nvim        "$HOME/.config/nvim"
 link_config starship.toml "$HOME/.config/starship.toml"
+
+# Verify the symlinks actually took — fail loudly rather than silently booting a
+# default Hyprland config later.
+for pair in "hypr:$HOME/.config/hypr" "kitty:$HOME/.config/kitty" \
+            "nvim:$HOME/.config/nvim" "starship.toml:$HOME/.config/starship.toml"; do
+  name="${pair%%:*}"; path="${pair#*:}"
+  if [ -L "$path" ]; then
+    ok "verified symlink: $name"
+  else
+    warn "SYMLINK FAILED for $name ($path is not a symlink) — fixing now"
+    rm -rf "$path"
+    ln -s "$DOTS/$name" "$path"
+    [ -L "$path" ] && ok "re-linked $name" || die "could not symlink $name"
+  fi
+done
 
 # ============================================================================
 # STAGE 11 — Extras (Miku cursor, terminal niceties, bashrc)
