@@ -294,12 +294,18 @@ link_config() { # src_name  dest_path
   local src="$DOTS/$1"
   local dest="$2"
   [ -e "$src" ] || { warn "missing $src — skipping"; return; }
-  # Back up an existing real file/dir (not our own symlink)
-  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
-    mv "$dest" "$dest.bak"
-    warn "backed up existing $dest -> $dest.bak"
+  # If dest is already the correct symlink, nothing to do
+  if [ -L "$dest" ] && [ "$(readlink -f "$dest")" = "$(readlink -f "$src")" ]; then
+    ok "$1 already linked"
+    return
   fi
-  rm -f "$dest"                       # remove stale symlink if present
+  # Back up an existing real file/dir (timestamped so repeated runs never collide),
+  # then remove whatever is at dest (file, dir, or stale symlink) so ln can't fail.
+  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
+    mv "$dest" "$dest.bak.$(date +%s)"
+    warn "backed up existing $dest"
+  fi
+  rm -rf "$dest"                      # handles dirs and stale symlinks
   mkdir -p "$(dirname "$dest")"
   ln -s "$src" "$dest"
   ok "linked $1 -> $dest"
