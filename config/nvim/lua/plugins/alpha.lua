@@ -38,7 +38,7 @@ return {
     dashboard.section.footer.val = "Heraberg ♪"
 
     dashboard.config.layout = {
-      { type = "padding", val = 3 },
+      { type = "padding", val = 8 },
       dashboard.section.header,
       { type = "padding", val = 2 },
       dashboard.section.buttons,
